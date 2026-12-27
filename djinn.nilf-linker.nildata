@@ -1,0 +1,23 @@
+nildata 1
+object
+  schema is "djinn.project.v1"
+  name is "nilf-linker"
+  version is "v1-rc.1"
+  build is an object
+    driver is "cmake-unit"
+    target is "nillinker"
+    packageFiles is an array
+      item is "CMakeLists.txt"
+      item is "SECURITY.md"
+      item is "contributors.md"
+      item is "docs"
+      item is "include"
+      item is "main.cpp"
+      item is "notebook"
+      item is "process_runner.cpp"
+      item is "process_runner.hpp"
+      item is "readme.md"
+      item is "tests"
+    end array
+  end object
+end object

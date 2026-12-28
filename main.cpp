@@ -11,6 +11,9 @@
 #include "process_runner.hpp"
 #include "secure_file_io.hpp"
 #include "nil_version.hpp"
+#ifdef _WIN32
+#include "windows_target.hpp"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -732,6 +735,7 @@ std::optional<fs::path> resolve_executable_path(const char *invocation) {
   return find_executable_on_path(invoked);
 }
 
+#ifdef __linux__
 std::uint16_t read_u16(const unsigned char *bytes, bool little_endian) {
   if (little_endian)
     return static_cast<std::uint16_t>(bytes[0]) |
@@ -739,6 +743,7 @@ std::uint16_t read_u16(const unsigned char *bytes, bool little_endian) {
   return (static_cast<std::uint16_t>(bytes[0]) << 8U) |
          static_cast<std::uint16_t>(bytes[1]);
 }
+#endif
 
 #ifdef __APPLE__
 std::uint32_t read_u32(const unsigned char *bytes, bool little_endian) {
@@ -851,23 +856,21 @@ bool validate_host_object(const std::vector<char> &bytes, const fs::path &path,
     return false;
   }
 #elif defined(_WIN32)
-  if (bytes_read < 20) {
+  switch (ny::check_coff_header(header.data(), bytes_read, ny::windows_compiler_target)) {
+  case ny::coff_status::short_header:
     error_message = "input is too short to be a COFF host object: " +
                     display_path(path);
     return false;
-  }
-  const std::uint16_t machine = read_u16(header.data(), true);
-  const std::uint16_t sections = read_u16(header.data() + 2, true);
-  const std::uint16_t optional_header = read_u16(header.data() + 16, true);
-  const bool known_machine = machine == 0x014cU || machine == 0x8664U ||
-                             machine == 0xaa64U || machine == 0x01c0U ||
-                             machine == 0x01c4U;
-  const bool big_object = machine == 0 && sections == 0xffffU;
-  if ((!known_machine || sections == 0 || optional_header != 0) &&
-      !big_object) {
+  case ny::coff_status::invalid:
     error_message =
         "input is not a relocatable COFF object: " + display_path(path);
     return false;
+  case ny::coff_status::wrong_machine:
+    error_message = "COFF object architecture does not match this nillinker: " +
+                    display_path(path);
+    return false;
+  case ny::coff_status::valid:
+    break;
   }
 #else
   if (bytes_read <= 0) {
@@ -995,7 +998,10 @@ bool secure_executable(const fs::path &path, std::error_code &error) {
 
 void print_usage(std::ostream &out) {
   out << "Usage: nillinker [options] object...\n"
+      << "       nillinker --bind-nil [--emit-binary-nil] -o <output.nil> <input.nil>...\n"
       << "\nOptions:\n"
+      << "  --bind-nil            Resolve typed @nil_import declarations across NIL modules\n"
+      << "  --emit-binary-nil     Emit binary NIL with --bind-nil (default: text)\n"
       << "  -o, --output <path>   Write the host executable (default: "
 #ifdef _WIN32
       << "a.exe"
@@ -1023,6 +1029,8 @@ struct command_line {
   std::optional<fs::path> runtime;
   std::vector<fs::path> objects;
   std::chrono::milliseconds driver_timeout{default_driver_timeout_ms};
+  bool bind_nil = false;
+  bool binary_nil = false;
   bool output_was_set = false;
   bool runtime_was_set = false;
   bool driver_timeout_was_set = false;
@@ -1074,6 +1082,15 @@ std::optional<command_line> parse_command_line(int argc, char **argv,
                              argument == "--version")) {
       error = argument + " must be used by itself";
       return std::nullopt;
+    }
+    if (!positional_only && (argument == "--bind-nil" || argument == "--emit-binary-nil")) {
+      bool &flag = argument == "--bind-nil" ? options.bind_nil : options.binary_nil;
+      if (flag) {
+        error = argument + " was specified more than once";
+        return std::nullopt;
+      }
+      flag = true;
+      continue;
     }
     if (!positional_only && (argument == "-o" || argument == "--output")) {
       if (options.output_was_set) {
@@ -1172,6 +1189,20 @@ std::optional<command_line> parse_command_line(int argc, char **argv,
     if (!parse_cli_path(argument, "host object path", object, error))
       return std::nullopt;
     options.objects.push_back(std::move(object));
+  }
+  if (options.binary_nil && !options.bind_nil) {
+    error = "--emit-binary-nil requires --bind-nil";
+    return std::nullopt;
+  }
+  if (options.bind_nil) {
+    if (options.runtime || options.driver_timeout_was_set) {
+      error = "--bind-nil cannot use native driver options";
+      return std::nullopt;
+    }
+    if (!options.output_was_set || options.objects.size() < 2) {
+      error = "--bind-nil requires -o <output.nil> and at least two NIL inputs";
+      return std::nullopt;
+    }
   }
   if (options.objects.empty()) {
     error = "at least one host object is required";
@@ -1620,6 +1651,16 @@ int run_linker_cli(int argc, char **argv) {
     std::cerr << "nillinker: error: " << error << '\n';
     print_usage(std::cerr);
     return usage_error;
+  }
+
+  if (options->bind_nil) {
+    try {
+      ny::bind_nil_modules(options->objects, options->output, options->binary_nil);
+      return 0;
+    } catch (const std::exception &failure) {
+      std::cerr << "nillinker: error: " << failure.what() << '\n';
+      return 1;
+    }
   }
 
   const auto executable = resolve_executable_path(argc > 0 ? argv[0] : nullptr);

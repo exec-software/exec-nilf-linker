@@ -4,13 +4,21 @@ Link native object files with the NIL runtime and host libraries.
 
 The system linker and target runtime determine the executable format. Test the output on the intended target before distribution.
 
+## Native YAML support
+
+When the framework is built with `NIL_ENABLE_LIBYAML=ON`, the linker adds the
+configured libyaml library after the runtime archive. For an SDK relocation
+where that path is unavailable, place the same library beside the runtime
+archive under its original filename. See the
+[native YAML decision](docs/design/NIL-0212-link-native-yaml-dependency.md).
+
 ## Component references
 
 - [Engineering notes](notebook/README.md)
 
 ## Source package
 
-[NIL Framework](https://github.com/exec-software/exec-nil-framework) mounts this
+[NIL Framework](https://github.com/exec-software/exec-nilf) mounts this
 unit at `nillinker`. The [Execute project](djinn.nilf-linker.nildata) and
 [version](version) identify the source archive independently of SDK releases.
 

@@ -49,10 +49,10 @@ target_include_directories(nillinker_binding PRIVATE "${CMAKE_CURRENT_SOURCE_DIR
 add_executable(nillinker main.cpp process_runner.cpp)
 nil_apply_version(nillinker)
 target_compile_features(nillinker PRIVATE cxx_std_17)
+# Keep the source root off the include path so its version file cannot shadow <version>.
 target_include_directories(
     nillinker
     PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}"
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/../nilcompiler/src"
 )
@@ -89,10 +89,6 @@ if(BUILD_TESTING)
         process_runner.cpp
     )
     target_compile_features(nillinker_process_runner_tests PRIVATE cxx_std_17)
-    target_include_directories(
-        nillinker_process_runner_tests
-        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
-    )
     add_test(
         NAME nillinker.process-deadline
         COMMAND $<TARGET_FILE:nillinker_process_runner_tests>
@@ -127,7 +123,6 @@ if(BUILD_TESTING)
     target_include_directories(
         nillinker_timeout_fixture
         PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}"
             "${CMAKE_CURRENT_SOURCE_DIR}/include"
             "${CMAKE_CURRENT_SOURCE_DIR}/../nilcompiler/src"
     )

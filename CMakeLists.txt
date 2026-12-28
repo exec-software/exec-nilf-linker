@@ -14,6 +14,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 include(GNUInstallDirs)
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/NilNativeYamlLink.cmake")
 
 if(NOT DEFINED NIL_NATIVE_LINKER_DRIVER)
     set(
@@ -49,6 +50,7 @@ target_include_directories(nillinker_binding PRIVATE "${CMAKE_CURRENT_SOURCE_DIR
 add_executable(nillinker main.cpp process_runner.cpp)
 nil_apply_version(nillinker)
 target_compile_features(nillinker PRIVATE cxx_std_17)
+nil_configure_native_yaml_link(nillinker)
 # Keep the source root off the include path so its version file cannot shadow <version>.
 target_include_directories(
     nillinker
@@ -137,6 +139,7 @@ if(BUILD_TESTING)
             NY_NATIVE_INSTALL_LIBDIR="${CMAKE_INSTALL_LIBDIR}"
     )
     nil_apply_version(nillinker_timeout_fixture)
+    nil_configure_native_yaml_link(nillinker_timeout_fixture)
     if(MSVC)
         target_compile_definitions(
             nillinker_timeout_fixture

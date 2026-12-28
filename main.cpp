@@ -7,6 +7,7 @@
 #include "../common/windows_utf8_manifest.hpp"
 #include "../common/windows_private_storage.hpp"
 #include "../common/atomic_file_replace.hpp"
+#include "../common/native_yaml_link.hpp"
 #include "nillinker.hpp"
 #include "process_runner.hpp"
 #include "secure_file_io.hpp"
@@ -1322,6 +1323,20 @@ bool Linker::link(const fs::path &requested_output) {
       return false;
   }
 
+#if defined(NIL_NATIVE_YAML_LIBRARY)
+  const auto native_yaml = nil::detail::find_native_yaml_library(*runtime_);
+  if (!native_yaml) {
+    error_ = "the configured YAML link library was not found at its original "
+             "location or beside the NIL runtime archive";
+    return false;
+  }
+  const auto native_yaml_argument = process_path_argument(*native_yaml);
+  if (!native_yaml_argument) {
+    error_ = "cannot encode the YAML link library path as UTF-8";
+    return false;
+  }
+#endif
+
   std::error_code output_error;
   fs::path output = fs::absolute(requested_output, output_error);
   if (output_error) {
@@ -1375,6 +1390,14 @@ bool Linker::link(const fs::path &requested_output) {
     }
     output_error.clear();
   }
+#if defined(NIL_NATIVE_YAML_LIBRARY)
+  if (fs::equivalent(*native_yaml, output, output_error) && !output_error) {
+    error_ = "refusing to replace the YAML link library with the linked output: " +
+             display_path(output);
+    return false;
+  }
+  output_error.clear();
+#endif
 
   auto staging_directory =
       create_private_staging_directory(output, output_error);
@@ -1514,6 +1537,9 @@ bool Linker::link(const fs::path &requested_output) {
   for (const auto &object : staged_object_arguments)
     arguments.push_back(object);
   arguments.push_back(*staged_runtime_argument);
+#if defined(NIL_NATIVE_YAML_LIBRARY)
+  arguments.push_back(*native_yaml_argument);
+#endif
   // Host objects emitted by the LLVM backend call the out-of-line printf
   // family, which the UCRT headers otherwise only ever inline, so those
   // symbols exist in no library the driver links by default. Without this the
@@ -1561,6 +1587,9 @@ bool Linker::link(const fs::path &requested_output) {
   for (const auto &object : staged_object_arguments)
     arguments.push_back(object);
   arguments.push_back(*staged_runtime_argument);
+#if defined(NIL_NATIVE_YAML_LIBRARY)
+  arguments.push_back(*native_yaml_argument);
+#endif
 #ifdef _WIN32
   // A clang-style driver must forward these as separate linker arguments;
   // in particular a manifest path containing spaces or commas is one token.

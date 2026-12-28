@@ -13,6 +13,7 @@ object
       item is "docs"
       item is "include"
       item is "main.cpp"
+      item is "nil_binding.cpp"
       item is "notebook"
       item is "process_runner.cpp"
       item is "process_runner.hpp"

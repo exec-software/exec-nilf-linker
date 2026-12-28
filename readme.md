@@ -10,7 +10,7 @@ When the framework is built with `NIL_ENABLE_LIBYAML=ON`, the linker adds the
 configured libyaml library after the runtime archive. For an SDK relocation
 where that path is unavailable, place the same library beside the runtime
 archive under its original filename. See the
-[native YAML decision](docs/design/NIL-0212-link-native-yaml-dependency.md).
+[native YAML decision](docs/design/NIL-0222-link-native-yaml-dependency.md).
 
 ## Component references
 
